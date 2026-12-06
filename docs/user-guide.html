@@ -44,7 +44,7 @@
     <h3 id="set-time-range">Set Time Range</h3>
     <table>
       <thead><tr><th>Field</th><th>Description</th><th>Default</th></tr></thead>
-      <tbody><tr><td>Since <em>(required)</em></td><td>The start of the period to analyse.</td><td>—</td></tr><tr><td>Until <em>(required)</em></td><td>The end of the period to analyse.</td><td>—</td></tr><tr><td>Timezone</td><td>Timezone the times are given in.</td><td>—</td></tr></tbody>
+      <tbody><tr><td>Since <em>(required)</em></td><td>The start of the period to analyse.</td><td>—</td></tr><tr><td>Until <em>(required)</em></td><td>The end of the period to analyse.</td><td>—</td></tr><tr><td>Timezone</td><td>The time zone the period is given in, and the one fix times and each solar day's start are reported in. Pick the site's local time zone.</td><td>UTC</td></tr></tbody>
     </table>
     <h3 id="set-groupers">Set Groupers</h3>
     <table>
@@ -66,9 +66,9 @@
     <p>The workflow writes its files to the results folder the runner gives it (<code>ECOSCOPE_WORKFLOWS_RESULTS</code>), and shows its dashboard when it finishes.</p>
     <table>
       <thead><tr><th>Output</th><th>Description</th></tr></thead>
-      <tbody><tr><td><code>relocations.geoparquet</code></td><td>The cleaned location fixes, each with an <code>is_night</code> flag.</td></tr><tr><td><code>trajectories.geoparquet</code></td><td>The track segments built from those fixes.</td></tr><tr><td>One CSV per group</td><td>The night/day ratio for each subject on each solar day, with columns <code>subject_name</code>, <code>solar_date</code> and <code>night_day_ratio</code>. Days that couldn't be scored are left out.</td></tr><tr><td>One HTML table per group</td><td>As shown on the dashboard.</td></tr><tr><td>Dashboard</td><td>A <strong>Night Day Ratio Table</strong>; with groupers set, the dashboard filter switches between groups.</td></tr></tbody>
+      <tbody><tr><td><code>relocations.geoparquet</code></td><td>The cleaned location fixes, each with an <code>is_night</code> flag, with fix times in the chosen time zone.</td></tr><tr><td><code>trajectories.geoparquet</code></td><td>The track segments built from those fixes.</td></tr><tr><td>One CSV per group</td><td>The night/day ratio for each subject on each solar day, with columns <code>subject_name</code>, <code>solar_day_start</code> (in the chosen time zone, with its UTC offset, e.g. <code>2026-03-01 12:32:48+03:00</code>) and <code>night_day_ratio</code>. Days that couldn't be scored are left out.</td></tr><tr><td>One HTML table per group</td><td>As shown on the dashboard.</td></tr><tr><td>Dashboard</td><td>A <strong>Night Day Ratio Table</strong>; with groupers set, the dashboard filter switches between groups.</td></tr></tbody>
     </table>
-    <p>A ratio of 1 means equal speed by night and day, above 1 faster at night, below 1 faster by day. Each row is one night: a solar day runs from local noon to local noon and is dated by the local midnight in it, so the night of 3&ndash;4 May is listed as 4 May. Days without more than 1 hour of observed data in both daylight and darkness, or with no movement by night or by day, are left out (see the <a href="technical-guide.html#ratio">Technical Guide</a>).</p>
+    <p>A ratio of 1 means equal speed by night and day, above 1 faster at night, below 1 faster by day. Each row is one night: a solar day runs from local solar noon to the next local solar noon, and is listed under <strong>Solar Day Start</strong> by when it started, in the time zone picked with the time range. At a site in Kenya run in East Africa Time, the night of 3&ndash;4 May is listed as <code>03 May 2026 12:32</code>. Local solar noon is set by the subject's longitude, so the time differs a little between sites. Days without more than 1 hour of observed data in both daylight and darkness, or with no movement by night or by day, are left out (see the <a href="technical-guide.html#ratio">Technical Guide</a>).</p>
   </main>
 
   <footer class="site-footer">

@@ -1,274 +1,361 @@
 id: subject_night_day_table
+
 requirements:
-- name: ecoscope-platform
-  version: ==2.25.3
-  channel: https://repo.prefix.dev/ecoscope-workflows/
+  - name: ecoscope-platform
+    version: ==2.43.2
+    channel: https://repo.prefix.dev/ecoscope-workflows/
 
-- name: ecoscope-workflows-ext-custom
-  version: ==0.1.5
-  channel: https://repo.prefix.dev/ecoscope-workflows-custom/
+  - name: ecoscope-workflows-ext-custom
+    version: "0.2.8.*"
+    channel: https://repo.prefix.dev/ecoscope-workflows-custom/
 
-- name: ecoscope-workflows-ext-ste
-  version: "0.0.24.*"
-  channel: https://repo.prefix.dev/ecoscope-workflows-custom/
-
-- name: pydeck
-  version: ==0.9.2
-  channel: conda-forge
-
-task-instance-defaults:
-  skipif:
-    conditions:
-    - any_is_empty_df
-    - any_dependency_skipped
+  - name: pydeck
+    version: ==0.9.2
+    channel: conda-forge
 
 rjsf-overrides:
   properties:
     subjectgroup_observations.properties.subject_group_name:
       title: Subject Group Name
       type: string
-      description: The EarthRanger subject group to map, picked from the chosen data source's subject groups. ⚠️ The use of
-        a group with mixed subtypes could lead to unexpected results.
+      description: >-
+        The EarthRanger subject group to analyse, picked from the chosen data source's subject groups.
+        ⚠️ The use of a group with mixed subtypes could lead to unexpected results.
       ecoscope:transform:
-      - transformer: EarthRangerEnumResolver
-        transformer_kws:
-          type: subject_group_name
-          depends_on: properties.er_connection.properties.data_source.properties.name
+        - transformer: EarthRangerEnumResolver
+          transformer_kws:
+            type: subject_group_name
+            depends_on: properties.er_connection.properties.data_source.properties.name
+
   $defs:
     ValueGrouper.properties.index_name.oneOf:
-    - const: subject_name
-      title: Subject Name
+      - const: subject_name
+        title: Subject Name
+
+task-instance-defaults:
+  skipif:
+    conditions:
+      - any_is_empty_df
+      - any_dependency_skipped
 
 workflow:
-- name: Set Workflow Details
-  id: workflow_details
-  task: set_workflow_details
+  - name: Set Workflow Details
+    id: workflow_details
+    task: set_workflow_details
 
-- name: Connect to EarthRanger
-  id: er_connection
-  task: set_er_connection
+  - name: Connect to EarthRanger
+    id: er_connection
+    task: set_er_connection
 
-- name: Set Time Range
-  id: time_range
-  task: set_time_range
-  partial:
-    time_format: '%d %b %Y %H:%M:%S'
+  - name: Set Time Range
+    id: time_range
+    task: set_time_range
+    partial:
+      time_format: "%d %b %Y %H:%M:%S"
 
-- name: Set Groupers
-  id: groupers
-  task: set_groupers
+  # The time zone picked with the time range: times are reported in it.
+  - name: Get Time Zone
+    id: get_timezone
+    task: get_timezone_from_time_range
+    partial:
+      time_range: ${{ workflow.time_range.return }}
 
-- name: Subject Group
-  id: subjectgroup_observations
-  task: get_subjectgroup_observations
-  partial:
-    time_range: ${{ workflow.time_range.return }}
-    client: ${{ workflow.er_connection.return }}
-    raise_on_empty: true
-    include_details: false
-    include_subjectsource_details: false
-    filter: clean
-    include_subject_additional: false
+  - name: Set Groupers
+    id: groupers
+    task: set_groupers
 
-- name: Process Relocations
-  id: relocations
-  task: process_relocations
-  partial:
-    observations: ${{ workflow.subjectgroup_observations.return }}
-    filter_point_coords:
-    - x: 180
-      y: 90
-    - x: 0
-      y: 0
-    - x: 1
-      y: 1
-    relocs_columns:
-    - groupby_col
-    - fixtime
-    - junk_status
-    - geometry
-    - extra__subject__name
-    - extra__subject__hex
-    - extra__subject__sex
-    - extra__created_at
-    - extra__subject__subject_subtype
+  # Spatial groupers name an EarthRanger spatial feature group: fetch its regions so the
+  # segments can be indexed by them (no-op when no spatial grouper is set).
+  - name: Get Spatial Grouper Feature Groups
+    id: spatial_group_ids
+    task: extract_spatial_grouper_feature_group_names
+    partial:
+      groupers: ${{ workflow.groupers.return }}
 
-- name: Classify Is Night
-  id: is_night
-  task: classify_is_night
-  partial:
-    relocations: ${{ workflow.relocations.return }}
+  - name: Fetch Spatial Feature Groups
+    id: fetch_spatial_groups
+    task: get_spatial_features_group
+    partial:
+      client: ${{ workflow.er_connection.return }}
+    map:
+      argnames: spatial_features_group_name
+      argvalues: ${{ workflow.spatial_group_ids.return }}
 
-- name: Persist Relocations
-  id: persist_relocations
-  task: persist_df
-  partial:
-    root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
-    df: ${{ workflow.is_night.return }}
-    filename: relocations
-    filetype: geoparquet
+  - name: Resolve Spatial Groupers
+    id: resolved_groupers
+    task: resolve_spatial_feature_groups_for_spatial_groupers
+    skipif:
+      conditions:
+        - never
+    partial:
+      groupers: ${{ workflow.groupers.return }}
+      spatial_feature_groups: ${{ workflow.fetch_spatial_groups.return }}
 
-- name: Trajectory Segment Filter
-  id: to_trajectory
-  task: relocations_to_trajectory
-  partial:
-    relocations: ${{ workflow.is_night.return }}
+  - name: Subject Group
+    id: subjectgroup_observations
+    task: get_subjectgroup_observations
+    partial:
+      time_range: ${{ workflow.time_range.return }}
+      client: ${{ workflow.er_connection.return }}
+      raise_on_empty: true
+      include_details: false
+      include_subjectsource_details: false
+      filter: clean
+      include_subject_additional: false
 
-- name: Persist Trajectories
-  id: persist_trajectories
-  task: persist_df
-  partial:
-    root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
-    df: ${{ workflow.to_trajectory.return }}
-    filename: trajectories
-    filetype: geoparquet
+  - name: Convert Fix Times to Time Zone
+    id: convert_relocs_timezone
+    task: convert_values_to_timezone
+    partial:
+      df: ${{ workflow.subjectgroup_observations.return }}
+      timezone: ${{ workflow.get_timezone.return }}
+      columns:
+        - fixtime
 
-- name: Map Trajectory Columns
-  id: map_trajectory_columns
-  task: map_columns
-  partial:
-    df: ${{ workflow.to_trajectory.return }}
-    rename_columns:
-      extra__hex: hex_color
-      extra__is_night: is_night
-      extra__name: subject_name
-      extra__sex: subject_sex
-      extra__subject_subtype: subject_subtype
-      extra__created_at: created_at
-    drop_columns:
-    - extra__patrol_serial_number
-    - extra__patrol_status
-    - extra__patrol_subject
-    - extra__patrol_type__value
-    retain_columns: []
-    raise_if_not_found: true
-    duplicate_strategy: suffix
+  - name: Process Relocations
+    id: relocations
+    task: process_relocations
+    partial:
+      observations: ${{ workflow.convert_relocs_timezone.return }}
+      filter_point_coords:
+        - x: 180
+          y: 90
 
-- name: Sort Night Day Values
-  id: sort_night_day_values
-  task: sort_values
-  partial:
-    df: ${{ workflow.map_trajectory_columns.return }}
-    column_name: is_night
-    ascending: true
-    na_position: last
+        - x: 0
+          y: 0
 
-- name: Extract Date from Segment Start
-  id: decompose_date
-  task: decompose_datetime
-  partial:
-    df: ${{ workflow.sort_night_day_values.return }}
-    datetime_column: segment_start
-    components:
-    - date
-    remove_source: false
-    column_prefix: null
+        - x: 1
+          y: 1
+      relocs_columns:
+        - groupby_col
+        - fixtime
+        - junk_status
+        - geometry
+        - extra__subject__name
+        - extra__subject__hex
+        - extra__subject__sex
+        - extra__created_at
+        - extra__subject__subject_subtype
 
-- name: Split Groups
-  id: groups
-  task: split_groups
-  partial:
-    df: ${{ workflow.decompose_date.return }}
-    groupers: ${{ workflow.groupers.return }}
+  - name: Classify Is Night
+    id: is_night
+    task: classify_is_night
+    partial:
+      relocations: ${{ workflow.relocations.return }}
 
-- name: Summarize Night Day Df
-  id: night_day_ratio_df
-  task: summarize_night_day_ratio
-  partial:
-    groupby_cols:
-    - subject_name
-    decimal_places: 2
-  mapvalues:
-    argnames:
-      - trajectory
-    argvalues: ${{ workflow.groups.return }}
+  - name: Persist Relocations
+    id: persist_relocations
+    task: persist_df
+    partial:
+      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      df: ${{ workflow.is_night.return }}
+      filename: relocations
+      filetype: geoparquet
 
-- name: Exclude null values from night_day_ratio
-  id: exclude_null_values
-  task: filter_rows
-  partial:
-    column_name: night_day_ratio
-    op: gt
-    value: 0
-    reset_index: false
-  mapvalues:
-    argnames:
-    - df
-    argvalues: ${{ workflow.night_day_ratio_df.return }}
+  - name: Trajectory Segment Filter
+    id: to_trajectory
+    task: relocations_to_trajectory
+    partial:
+      relocations: ${{ workflow.is_night.return }}
 
-- name: Persist Night Day Df
-  id: persist_night_day_df
-  task: persist_df
-  partial:
-    root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
-    filename: null
-    filetype: csv
-  mapvalues:
-    argnames:
-    - df
-    argvalues: ${{ workflow.exclude_null_values.return }}
+  - name: Persist Trajectories
+    id: persist_trajectories
+    task: persist_df
+    partial:
+      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      df: ${{ workflow.to_trajectory.return }}
+      filename: trajectories
+      filetype: geoparquet
 
-- name: Map Night Day DF
-  id: night_day_df_mapped
-  task: map_columns
-  partial:
-    rename_columns:
-      solar_date: Date
-      subject_name: Subject Name
-      night_day_ratio: Night Day Ratio
-    drop_columns: []
-    retain_columns: []
-    raise_if_not_found: true
-    duplicate_strategy: suffix
-  mapvalues:
-    argnames:
-    - df
-    argvalues: ${{ workflow.exclude_null_values.return }}
+  - name: Map Trajectory Columns
+    id: map_trajectory_columns
+    task: map_columns
+    partial:
+      df: ${{ workflow.to_trajectory.return }}
+      rename_columns:
+        extra__hex: hex_color
+        extra__is_night: is_night
+        extra__name: subject_name
+        extra__sex: subject_sex
+        extra__subject_subtype: subject_subtype
+        extra__created_at: created_at
+      drop_columns:
+        - extra__patrol_serial_number
+        - extra__patrol_status
+        - extra__patrol_subject
+        - extra__patrol_type__value
+      retain_columns: []
+      raise_if_not_found: true
+      duplicate_strategy: suffix
 
-- name: Draw Night Day Table
-  id: night_day_table
-  task: draw_table
-  partial:
-    columns: null
-    table_config: null
-  mapvalues:
-    argnames:
-    - dataframe
-    argvalues: ${{ workflow.night_day_df_mapped.return }}
+  # Temporal groupers split on segment start, in the time range's time zone.
+  - name: Add Temporal Index
+    id: traj_temporal_index
+    task: add_temporal_index
+    partial:
+      df: ${{ workflow.map_trajectory_columns.return }}
+      time_col: segment_start
+      groupers: ${{ workflow.groupers.return }}
+      cast_to_datetime: true
+      format: mixed
 
-- name: Persist Night Day Table as HTML
-  id: night_day_text
-  task: persist_text
-  partial:
-    root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
-  mapvalues:
-    argnames:
-    - text
-    argvalues: ${{ workflow.night_day_table.return }}
+  - name: Add Spatial Index
+    id: traj_spatial_index
+    task: add_spatial_index
+    partial:
+      gdf: ${{ workflow.traj_temporal_index.return }}
+      groupers: ${{ workflow.resolved_groupers.return }}
 
-- name: Create Table Widget Single View
-  id: table_widget_single_view
-  task: create_table_widget_single_view
-  partial:
-    title: 'Night Day Ratio Table'
-  map:
-    argnames:
-    - view
-    - data
-    argvalues: ${{ workflow.night_day_text.return }}
+  - name: Split Groups
+    id: groups
+    task: split_groups
+    partial:
+      df: ${{ workflow.traj_spatial_index.return }}
+      groupers: ${{ workflow.resolved_groupers.return }}
 
-- name: Merge Widget Views
-  id: table_widget_views
-  task: merge_widget_views
-  partial:
-    widgets: ${{ workflow.table_widget_single_view.return }}
+  - name: Summarize Night Day Df
+    id: night_day_ratio_df
+    task: summarize_night_day_ratio
+    partial:
+      groupby_cols:
+        - subject_name
+      decimal_places: 2
+    mapvalues:
+      argnames:
+        - trajectory
+      argvalues: ${{ workflow.groups.return }}
 
-- name: Gather Dashboard
-  id: dashboard
-  task: gather_dashboard
-  partial:
-    details: ${{ workflow.workflow_details.return }}
-    widgets:
-      - ${{ workflow.table_widget_views.return }}
-    groupers: ${{ workflow.groupers.return }}
-    time_range: ${{ workflow.time_range.return }}
+  - name: Exclude Unscored Nights
+    id: exclude_null_values
+    task: filter_df
+    partial:
+      column_name: night_day_ratio
+      op: gt
+      value: "0"
+      reset_index: true
+    mapvalues:
+      argnames:
+        - df
+      argvalues: ${{ workflow.night_day_ratio_df.return }}
+
+  # Each solar day runs from local solar noon to the next; report it by when it started,
+  # in the time range's time zone, instead of by the date of its midnight.
+  - name: Convert Solar Day Start to Time Zone
+    id: solar_day_start_local
+    task: convert_values_to_timezone
+    partial:
+      timezone: ${{ workflow.get_timezone.return }}
+      columns:
+        - solar_day_start
+    mapvalues:
+      argnames:
+        - df
+      argvalues: ${{ workflow.exclude_null_values.return }}
+
+  - name: Drop Solar Date
+    id: night_day_by_start
+    task: map_columns
+    partial:
+      rename_columns: {}
+      drop_columns:
+        - solar_date
+      retain_columns: []
+      raise_if_not_found: true
+      duplicate_strategy: suffix
+    mapvalues:
+      argnames:
+        - df
+      argvalues: ${{ workflow.solar_day_start_local.return }}
+
+  - name: Persist Night Day Df
+    id: persist_night_day_df
+    task: persist_df
+    partial:
+      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+      filename: null
+      filetype: csv
+    mapvalues:
+      argnames:
+        - df
+      argvalues: ${{ workflow.night_day_by_start.return }}
+
+  # Tables write datetimes as UTC ISO strings, so the local start goes in as text.
+  - name: Format Solar Day Start
+    id: format_solar_day_start
+    task: format_datetime_column
+    partial:
+      column: solar_day_start
+      date_format: "%d %b %Y %H:%M"
+    mapvalues:
+      argnames:
+        - df
+      argvalues: ${{ workflow.night_day_by_start.return }}
+
+  - name: Map Night Day DF
+    id: night_day_df_mapped
+    task: map_columns
+    partial:
+      rename_columns:
+        solar_day_start: Solar Day Start
+        subject_name: Subject Name
+        night_day_ratio: Night Day Ratio
+      drop_columns: []
+      retain_columns: []
+      raise_if_not_found: true
+      duplicate_strategy: suffix
+    mapvalues:
+      argnames:
+        - df
+      argvalues: ${{ workflow.format_solar_day_start.return }}
+
+  - name: Draw Night Day Table
+    id: night_day_table
+    task: draw_table
+    partial:
+      columns: null
+      table_config: null
+    mapvalues:
+      argnames:
+        - dataframe
+      argvalues: ${{ workflow.night_day_df_mapped.return }}
+
+  - name: Persist Night Day Table as HTML
+    id: night_day_text
+    task: persist_text
+    partial:
+      root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
+    mapvalues:
+      argnames:
+        - text
+      argvalues: ${{ workflow.night_day_table.return }}
+
+  # A group with no scored nights still gets its (empty) view instead of skipping the dashboard.
+  - name: Create Table Widget Single View
+    id: table_widget_single_view
+    task: create_table_widget_single_view
+    skipif:
+      conditions:
+        - never
+    partial:
+      title: Night Day Ratio Table
+    map:
+      argnames:
+        - view
+        - data
+      argvalues: ${{ workflow.night_day_text.return }}
+
+  - name: Merge Widget Views
+    id: table_widget_views
+    task: merge_widget_views
+    partial:
+      widgets: ${{ workflow.table_widget_single_view.return }}
+
+  - name: Gather Dashboard
+    id: dashboard
+    task: gather_dashboard
+    partial:
+      details: ${{ workflow.workflow_details.return }}
+      widgets:
+        - ${{ workflow.table_widget_views.return }}
+      groupers: ${{ workflow.resolved_groupers.return }}
+      time_range: ${{ workflow.time_range.return }}
