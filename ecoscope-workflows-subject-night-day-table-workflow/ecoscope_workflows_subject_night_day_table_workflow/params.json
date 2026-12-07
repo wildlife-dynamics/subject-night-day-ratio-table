@@ -25,8 +25,8 @@
       "properties": {
         "data_source": {
           "$ref": "#/$defs/EarthRangerConnection",
-          "title": "",
-          "description": "Select one of your configured data sources."
+          "description": "Select one of your configured data sources.",
+          "title": ""
         }
       },
       "required": [
@@ -39,23 +39,19 @@
       "additionalProperties": false,
       "properties": {
         "since": {
+          "description": "The start time",
           "format": "date-time",
           "title": "Since",
-          "type": "string",
-          "description": "The start time"
+          "type": "string"
         },
         "until": {
+          "description": "The end time",
           "format": "date-time",
           "title": "Until",
-          "type": "string",
-          "description": "The end time"
+          "type": "string"
         },
         "timezone": {
-          "allOf": [
-            {
-              "$ref": "#/$defs/TimezoneInfo"
-            }
-          ],
+          "$ref": "#/$defs/TimezoneInfo",
           "default": null,
           "title": "Timezone"
         }
@@ -73,6 +69,7 @@
       "properties": {
         "groupers": {
           "default": null,
+          "description": "            Specify how the data should be grouped to create the views for your dashboard.\n            This field is optional; if left blank, all the data will appear in a single view.\n            ",
           "items": {
             "anyOf": [
               {
@@ -88,8 +85,7 @@
             "title": "Group by"
           },
           "title": " ",
-          "type": "array",
-          "description": "            Specify how the data should be grouped to create the views for your dashboard.\n            This field is optional; if left blank, all the data will appear in a single view.\n            "
+          "type": "array"
         }
       },
       "type": "object",
@@ -100,9 +96,9 @@
       "additionalProperties": false,
       "properties": {
         "subject_group_name": {
+          "description": "\u26a0\ufe0f The use of a group with mixed subtypes could lead to unexpected results",
           "title": "Subject Group Name",
-          "type": "string",
-          "description": "\u26a0\ufe0f The use of a group with mixed subtypes could lead to unexpected results"
+          "type": "string"
         }
       },
       "required": [
@@ -111,31 +107,136 @@
       "type": "object",
       "title": "Subject Group"
     },
+    "persist_relocations": {
+      "additionalProperties": false,
+      "properties": {
+        "columns": {
+          "default": null,
+          "description": "Dataframe columns to persist, in this order. Leave empty to persist all columns.",
+          "ecoscope:advanced": true,
+          "items": {
+            "type": "string"
+          },
+          "title": "Columns",
+          "type": "array"
+        },
+        "sanitize": {
+          "default": false,
+          "description": "            Whether to sanitize the dataframe for Arrow compatibility before persisting,\n            recommended when including event or observation details\n            ",
+          "ecoscope:advanced": true,
+          "title": "Sanitize",
+          "type": "boolean"
+        }
+      },
+      "required": [],
+      "type": "object",
+      "title": "Persist Relocations"
+    },
     "to_trajectory": {
       "additionalProperties": false,
       "properties": {
         "trajectory_segment_filter": {
-          "allOf": [
-            {
-              "$ref": "#/$defs/TrajectorySegmentFilter"
-            }
-          ],
+          "$ref": "#/$defs/TrajectorySegmentFilter",
           "default": {
             "min_length_meters": 0.001,
-            "max_length_meters": 100000,
-            "min_time_secs": 1,
-            "max_time_secs": 172800,
+            "max_length_meters": 100000.0,
+            "min_time_secs": 1.0,
+            "max_time_secs": 172800.0,
             "min_speed_kmhr": 0.01,
-            "max_speed_kmhr": 500
+            "max_speed_kmhr": 500.0
           },
-          "title": " ",
           "description": "Filter track data by setting limits on track segment length, duration, and speed. Segments outside these bounds are removed, reducing noise and to focus on meaningful movement patterns.",
-          "ecoscope:advanced": true
+          "ecoscope:advanced": true,
+          "title": " "
+        },
+        "trajectory_segment_filter_overrides": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/TrajectorySegmentFilterOverride"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Use a different segment filter for specific values, e.g. a subject subtype or patrol type. Values without an override use the filter above. Leave empty unless the workflow supports per-type filtering.",
+          "ecoscope:advanced": true,
+          "title": "Filter Overrides"
         }
       },
       "required": [],
       "type": "object",
       "title": "Trajectory Segment Filter"
+    },
+    "persist_trajectories": {
+      "additionalProperties": false,
+      "properties": {
+        "columns": {
+          "default": null,
+          "description": "Dataframe columns to persist, in this order. Leave empty to persist all columns.",
+          "ecoscope:advanced": true,
+          "items": {
+            "type": "string"
+          },
+          "title": "Columns",
+          "type": "array"
+        },
+        "sanitize": {
+          "default": false,
+          "description": "            Whether to sanitize the dataframe for Arrow compatibility before persisting,\n            recommended when including event or observation details\n            ",
+          "ecoscope:advanced": true,
+          "title": "Sanitize",
+          "type": "boolean"
+        }
+      },
+      "required": [],
+      "type": "object",
+      "title": "Persist Trajectories"
+    },
+    "exclude_null_values": {
+      "additionalProperties": false,
+      "properties": {
+        "values": {
+          "default": null,
+          "description": "The operands of is_any_of and is_none_of, each read as the column's type.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Values",
+          "type": "array"
+        }
+      },
+      "required": [],
+      "type": "object",
+      "title": "Exclude Unscored Nights"
+    },
+    "persist_night_day_df": {
+      "additionalProperties": false,
+      "properties": {
+        "columns": {
+          "default": null,
+          "description": "Dataframe columns to persist, in this order. Leave empty to persist all columns.",
+          "ecoscope:advanced": true,
+          "items": {
+            "type": "string"
+          },
+          "title": "Columns",
+          "type": "array"
+        },
+        "sanitize": {
+          "default": false,
+          "description": "            Whether to sanitize the dataframe for Arrow compatibility before persisting,\n            recommended when including event or observation details\n            ",
+          "ecoscope:advanced": true,
+          "title": "Sanitize",
+          "type": "boolean"
+        }
+      },
+      "required": [],
+      "type": "object",
+      "title": "Persist Night Day Df"
     }
   },
   "$defs": {
@@ -300,6 +401,24 @@
       },
       "title": "TrajectorySegmentFilter",
       "type": "object"
+    },
+    "TrajectorySegmentFilterOverride": {
+      "properties": {
+        "key": {
+          "title": "Value",
+          "type": "string"
+        },
+        "filter": {
+          "$ref": "#/$defs/TrajectorySegmentFilter",
+          "title": "Filter"
+        }
+      },
+      "required": [
+        "key",
+        "filter"
+      ],
+      "title": "TrajectorySegmentFilterOverride",
+      "type": "object"
     }
   },
   "uiSchema": {
@@ -316,13 +435,41 @@
         "timezone"
       ]
     },
+    "persist_relocations": {
+      "ui:order": [
+        "columns",
+        "sanitize"
+      ]
+    },
+    "to_trajectory": {
+      "ui:order": [
+        "trajectory_segment_filter",
+        "trajectory_segment_filter_overrides"
+      ]
+    },
+    "persist_trajectories": {
+      "ui:order": [
+        "columns",
+        "sanitize"
+      ]
+    },
+    "persist_night_day_df": {
+      "ui:order": [
+        "columns",
+        "sanitize"
+      ]
+    },
     "ui:order": [
       "workflow_details",
       "er_connection",
       "time_range",
       "groupers",
       "subjectgroup_observations",
-      "to_trajectory"
+      "persist_relocations",
+      "to_trajectory",
+      "persist_trajectories",
+      "exclude_null_values",
+      "persist_night_day_df"
     ]
   },
   "additionalProperties": false

@@ -47,15 +47,27 @@
 </tr>
 <tr>
 <td><strong>Set Time Range</strong></td>
-<td>The period to analyse.</td>
+<td>The period to analyse, and the time zone results are reported in.</td>
+</tr>
+<tr>
+<td><strong>Get Time Zone</strong></td>
+<td>Reads the time zone picked with the time range.</td>
 </tr>
 <tr>
 <td><strong>Set Groupers</strong></td>
 <td>How the table is split: per subject, per time period or per spatial region. Leave empty for one view.</td>
 </tr>
 <tr>
+<td><strong>Get Spatial Grouper Feature Groups</strong>, <strong>Fetch Spatial Feature Groups</strong>, <strong>Resolve Spatial Groupers</strong></td>
+<td>With a Spatial grouper, fetch the regions of its EarthRanger spatial feature group (nothing happens without one).</td>
+</tr>
+<tr>
 <td><strong>Subject Group</strong></td>
 <td>Fetches the location fixes of the subject group picked from the drop-down, for the time range.</td>
+</tr>
+<tr>
+<td><strong>Convert Fix Times to Time Zone</strong></td>
+<td>Converts each fix's time to the chosen time zone.</td>
 </tr>
 <tr>
 <td><strong>Process Relocations</strong></td>
@@ -82,12 +94,12 @@
 <td>Renames the subject and day/night columns (e.g. <code>subject_name</code>, <code>is_night</code>) and drops unused patrol columns.</td>
 </tr>
 <tr>
-<td><strong>Sort Night Day Values</strong></td>
-<td>Orders the segments by their day/night flag.</td>
+<td><strong>Add Temporal Index</strong></td>
+<td>With a Temporal grouper, labels each segment with its period (by segment start, in the chosen time zone).</td>
 </tr>
 <tr>
-<td><strong>Extract Date from Segment Start</strong></td>
-<td>Adds a <code>segment_start_date</code> column: the date each segment starts on (kept in the data; the ratio dates each night itself).</td>
+<td><strong>Add Spatial Index</strong></td>
+<td>With a Spatial grouper, labels each segment with the region it is in.</td>
 </tr>
 <tr>
 <td><strong>Split Groups</strong></td>
@@ -95,19 +107,31 @@
 </tr>
 <tr>
 <td><strong>Summarize Night Day Df</strong></td>
-<td>Computes the night/day ratio for each subject on each solar day (local noon to local noon, so one whole night), dated by that night's local midnight (2 decimal places).</td>
+<td>Computes the night/day ratio for each subject on each solar day (local solar noon to the next local solar noon, so one whole night), with the time the solar day started (2 decimal places).</td>
 </tr>
 <tr>
-<td><strong>Exclude null values from night_day_ratio</strong></td>
+<td><strong>Exclude Unscored Nights</strong></td>
 <td>Keeps only rows with a ratio above 0, dropping solar days that couldn't be scored.</td>
+</tr>
+<tr>
+<td><strong>Convert Solar Day Start to Time Zone</strong></td>
+<td>Converts each solar day's start to the chosen time zone.</td>
+</tr>
+<tr>
+<td><strong>Drop Solar Date</strong></td>
+<td>Drops the date of the night's midnight, so each night is reported only by when its solar day started.</td>
 </tr>
 <tr>
 <td><strong>Persist Night Day Df</strong></td>
 <td>Saves each group's nightly ratios as a CSV file.</td>
 </tr>
 <tr>
+<td><strong>Format Solar Day Start</strong></td>
+<td>Writes the start as text, e.g. <code>01 Mar 2026 12:32</code>, so the table shows it in the chosen time zone.</td>
+</tr>
+<tr>
 <td><strong>Map Night Day DF</strong></td>
-<td>Renames the columns to Date, Subject Name and Night Day Ratio for the table.</td>
+<td>Renames the columns to Solar Day Start, Subject Name and Night Day Ratio for the table.</td>
 </tr>
 <tr>
 <td><strong>Draw Night Day Table</strong></td>
@@ -119,7 +143,7 @@
 </tr>
 <tr>
 <td><strong>Create Table Widget Single View</strong></td>
-<td>Wraps each table as a <strong>Night Day Ratio Table</strong> widget.</td>
+<td>Wraps each table as a <strong>Night Day Ratio Table</strong> widget. A group with no scored nights gets an empty view instead of stopping the dashboard.</td>
 </tr>
 <tr>
 <td><strong>Merge Widget Views</strong></td>
@@ -142,7 +166,7 @@
 <tbody>
 <tr>
 <td><code>relocations.geoparquet</code></td>
-<td>The cleaned location fixes, each with an <code>is_night</code> flag.</td>
+<td>The cleaned location fixes, each with an <code>is_night</code> flag, with fix times in the chosen time zone.</td>
 </tr>
 <tr>
 <td><code>trajectories.geoparquet</code></td>
@@ -150,7 +174,7 @@
 </tr>
 <tr>
 <td>One CSV per group</td>
-<td>The night/day ratio for each subject on each solar day, with columns <code>subject_name</code>, <code>solar_date</code> and <code>night_day_ratio</code>. Days that couldn't be scored are left out.</td>
+<td>The night/day ratio for each subject on each solar day, with columns <code>subject_name</code>, <code>solar_day_start</code> (in the chosen time zone, with its UTC offset, e.g. <code>2026-03-01 12:32:48+03:00</code>) and <code>night_day_ratio</code>. Days that couldn't be scored are left out.</td>
 </tr>
 <tr>
 <td>One HTML table per group</td>
@@ -235,8 +259,8 @@ and can be left at their defaults.</p>
 </tr>
 <tr>
 <td>Timezone</td>
-<td>Timezone the times are given in.</td>
-<td>—</td>
+<td>The time zone the period is given in, and the one fix times and each solar day's start are reported in. Pick the site's local time zone.</td>
+<td>UTC</td>
 </tr>
 </tbody>
 </table>
@@ -294,7 +318,7 @@ and can be left at their defaults.</p>
 <hr />
 <h2 id="3-results">3. Results</h2>
 <p>The workflow writes its files to the results folder the runner gives it (<code>ECOSCOPE_WORKFLOWS_RESULTS</code>) and
-shows its dashboard when it finishes. A ratio of 1 means equal speed by night and day, above 1 faster at night, below 1 faster by day. Each row is one night: a solar day runs from local noon to local noon and is dated by the local midnight in it, so the night of 3–4 May is listed as 4 May. Days without more than 1 hour of observed data in both daylight and darkness, or with no movement by night or by day, are left out.</p>
+shows its dashboard when it finishes. A ratio of 1 means equal speed by night and day, above 1 faster at night, below 1 faster by day. Each row is one night: a solar day runs from local solar noon to the next local solar noon, and is listed by when it started, in the time zone picked with the time range. The night of 3–4 May at a site in Kenya, run in East Africa Time, is listed as <code>03 May 2026 12:32</code>. "Local solar noon" is noon on the clock set by the subject's longitude (UTC + longitude ÷ 15 hours), within about 16 minutes of the true solar noon, so the start time differs a little between sites and between subjects that are far apart. Days without more than 1 hour of observed data in both daylight and darkness, or with no movement by night or by day, are left out.</p>
 <hr />
 <h2 id="developing">Developing</h2>
 <p>The run form is set in <code>spec.yaml</code>:</p>
@@ -302,11 +326,16 @@ shows its dashboard when it finishes. A ratio of 1 means equal speed by night an
 <li><code>rjsf-overrides</code> turns <strong>Subject Group Name</strong> into a drop-down: the <code>EarthRangerEnumResolver</code> transform fills it with the subject groups of the data source picked under <strong>Connect to EarthRanger</strong> (<code>depends_on: properties.er_connection.properties.data_source.properties.name</code>).</li>
 <li><code>rjsf-overrides</code> <code>$defs</code> limits the <strong>Category</strong> grouper to <em>Subject Name</em> (<code>ValueGrouper.properties.index_name.oneOf</code>), the only subject column the views are split on.</li>
 <li>The steps are not in task groups, so each form override is keyed by its step id (e.g. <code>subjectgroup_observations.properties.subject_group_name</code>).</li>
-<li><strong>Summarize Night Day Df</strong> uses <code>summarize_night_day_ratio</code> from <code>ecoscope-workflows-ext-custom</code> (0.1.5), which scores each solar day separately (night speed ÷ day speed) instead of slicing segments by UTC date, which would cut nights near longitude 0 in half. <strong>Exclude null values from night_day_ratio</strong> uses <code>filter_rows</code> from <code>ecoscope-workflows-ext-ste</code> (0.0.24) to drop the days it returns no ratio for.</li>
+<li><strong>Summarize Night Day Df</strong> uses <code>summarize_night_day_ratio</code> from <code>ecoscope-workflows-ext-custom</code> (0.2.8), which scores each solar day separately (night speed ÷ day speed) instead of slicing segments by UTC date, which would cut nights near longitude 0 in half. It also returns <code>solar_day_start</code>, the UTC time each solar day began, which <strong>Convert Solar Day Start to Time Zone</strong> (<code>convert_values_to_timezone</code>) moves to the time range's time zone. <strong>Format Solar Day Start</strong> (<code>format_datetime_column</code>, ext-custom) writes it as text, because <code>draw_table</code> would write a datetime back out as UTC.</li>
+<li><strong>Exclude Unscored Nights</strong> uses the core <code>filter_df</code> to drop the days with no ratio.</li>
+<li>Temporal and Spatial groupers need their index on the segments before <strong>Split Groups</strong>: <strong>Add Temporal Index</strong> and <strong>Add Spatial Index</strong> add it (both do nothing without such a grouper).</li>
 <li>The <strong>Spatial</strong> grouper's <em>Spatial Regions</em> is still a text field. To make it a drop-down of the site's spatial feature groups, add an <code>EarthRangerEnumResolver</code> transform with <code>type: spatial_feature_group</code> on <code>groupers.properties.groupers</code>.</li>
 </ul>
 <pre><code class="language-bash"># recompile spec.yaml (first time: --install; after that: --update, which bumps VERSION.yaml)
 ./dev/recompile.sh --update
+
+# rebuild the synthetic mock observations the test cases replay (seeded; after compiling)
+pixi run --manifest-path ecoscope-workflows-subject-night-day-table-workflow/pixi.toml python dev/fixtures/build_mock_observations.py
 
 # run the test cases in test-cases.yaml
 pixi run --manifest-path pixi.toml -e default bash dev/pytest-cli.sh subject_night_day_table --all

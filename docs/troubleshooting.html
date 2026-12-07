@@ -41,13 +41,13 @@
     </div>
 
     <div class="error-block">
-      <p class="symptom">Some dates are missing from the table, or the table is empty</p>
+      <p class="symptom">Some nights are missing from the table, or the table is empty</p>
       <p>A night only gets a ratio if its solar day has more than 1 hour of observed data in both daylight and darkness, from segments of 6 hours or less. Days with no movement by night (a ratio of 0) or by day are also left out. Collars with long gaps between fixes, or that only report by day, leave dates out. See <a href="technical-guide.html#ratio">how the ratio is calculated</a>.</p>
     </div>
 
     <div class="error-block">
-      <p class="symptom">The dates in the table are a day later than I expected</p>
-      <p>Each point is one night, dated by the local midnight in it, so the night of 3&ndash;4 May shows as 4 May. A solar day runs from local noon to local noon, not midnight to midnight.</p>
+      <p class="symptom">The Solar Day Start times aren't noon, or are in the wrong time zone</p>
+      <p>Each row is one night, listed by when its solar day started: local <em>solar</em> noon, set by the subject's longitude (UTC + longitude &divide; 15 hours), shown in the time zone picked with the time range. Solar noon is rarely exactly 12:00 on the clock: in Kenya it is about 12:30 in East Africa Time. If the times are hours off, check the time range's time zone; with none picked they are in UTC.</p>
     </div>
 
     <div class="error-block">

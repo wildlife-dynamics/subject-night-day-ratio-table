@@ -1,0 +1,71 @@
+# Test cases for dev/pytest-cli.sh (and CI). With mock_io, EarthRanger is not called:
+# get_subjectgroup_observations returns the synthetic observations built by
+# dev/fixtures/build_mock_observations.py into dev/mock-io/ (four collars near 36.8 E,
+# 1-8 March 2026 UTC). The connection name is a placeholder; no secrets are needed.
+
+mock-eat:
+  name: Synthetic collars, East Africa Time
+  description: Four synthetic collars (nocturnal, diurnal, even, and one reporting only by day) for 1-8 March 2026, reported in East Africa Time (UTC+3), so each solar day starts at about 12:32.
+  mock_io: true
+  params:
+    workflow_details:
+      name: Night Day Ratio Table - synthetic collars
+      description: Synthetic data for testing
+    er_connection:
+      data_source:
+        name: Mock EarthRanger
+    time_range:
+      timezone:
+        label: Africa/Nairobi
+        tzCode: Africa/Nairobi
+        name: (UTC+03:00) Nairobi
+        utc: '+03:00'
+      since: '2026-03-01T00:00:00'
+      until: '2026-03-07T23:59:59'
+    subjectgroup_observations:
+      subject_group_name: Synthetic Collars
+
+mock-utc-by-subject:
+  name: Synthetic collars, UTC, one table per subject
+  description: Same data in UTC (each solar day starts at about 09:32), grouped by subject name so each collar gets its own table; Delta (daytime fixes only) has no scored nights, so its table is empty.
+  mock_io: true
+  params:
+    workflow_details:
+      name: Night Day Ratio Table - synthetic collars by subject
+      description: Synthetic data for testing
+    er_connection:
+      data_source:
+        name: Mock EarthRanger
+    time_range:
+      since: '2026-03-01T00:00:00'
+      until: '2026-03-07T23:59:59'
+    groupers:
+      groupers:
+        - index_name: subject_name
+    subjectgroup_observations:
+      subject_group_name: Synthetic Collars
+
+mock-eat-by-month:
+  name: Synthetic collars, East Africa Time, one table per month
+  description: Same data grouped by a temporal grouper (month), which the earlier version couldn't split on.
+  mock_io: true
+  params:
+    workflow_details:
+      name: Night Day Ratio Table - synthetic collars by month
+      description: Synthetic data for testing
+    er_connection:
+      data_source:
+        name: Mock EarthRanger
+    time_range:
+      timezone:
+        label: Africa/Nairobi
+        tzCode: Africa/Nairobi
+        name: (UTC+03:00) Nairobi
+        utc: '+03:00'
+      since: '2026-03-01T00:00:00'
+      until: '2026-03-07T23:59:59'
+    groupers:
+      groupers:
+        - temporal_index: '%B'
+    subjectgroup_observations:
+      subject_group_name: Synthetic Collars

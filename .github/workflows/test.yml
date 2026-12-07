@@ -128,16 +128,11 @@ jobs:
 
       - uses: prefix-dev/setup-pixi@v0.8.1
         with:
-          pixi-version: v0.60.0
+          pixi-version: v0.80.0
 
       - name: Run all workflow test cases
         shell: bash
-        env:
-          # Each data source the test cases use, from this repo's GitHub secrets (Settings → Secrets
-          # and variables → Actions).
-          ECOSCOPE_WORKFLOWS__CONNECTIONS__EARTHRANGER__SAVE THE ELEPHANTS__SERVER: ${{ secrets.SAVE_THE_ELEPHANTS_SERVER }}
-          ECOSCOPE_WORKFLOWS__CONNECTIONS__EARTHRANGER__SAVE THE ELEPHANTS__USERNAME: ${{ secrets.SAVE_THE_ELEPHANTS_USERNAME }}
-          ECOSCOPE_WORKFLOWS__CONNECTIONS__EARTHRANGER__SAVE THE ELEPHANTS__PASSWORD: ${{ secrets.SAVE_THE_ELEPHANTS_PASSWORD }}
+        # Every test case replays synthetic mock data (dev/mock-io), so no connection secrets.
         run: |
           chmod +x dev/pytest-cli.sh || true
           pixi run --manifest-path pixi.toml -e default bash dev/pytest-cli.sh ${{ needs.discover.outputs.workflow_id }} --all
