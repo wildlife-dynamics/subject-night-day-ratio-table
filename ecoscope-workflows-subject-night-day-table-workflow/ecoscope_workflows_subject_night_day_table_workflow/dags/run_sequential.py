@@ -3,9 +3,15 @@ import os
 from typing import Any
 
 from ecoscope.platform.tasks.config import set_workflow_details as set_workflow_details
+from ecoscope.platform.tasks.filter import (
+    get_timezone_from_time_range as get_timezone_from_time_range,
+)
 from ecoscope.platform.tasks.filter import set_time_range as set_time_range
 from ecoscope.platform.tasks.groupby import set_groupers as set_groupers
 from ecoscope.platform.tasks.groupby import split_groups as split_groups
+from ecoscope.platform.tasks.io import (
+    get_spatial_features_group as get_spatial_features_group,
+)
 from ecoscope.platform.tasks.io import (
     get_subjectgroup_observations as get_subjectgroup_observations,
 )
@@ -28,18 +34,33 @@ from ecoscope.platform.tasks.skip import (
     any_dependency_skipped as any_dependency_skipped,
 )
 from ecoscope.platform.tasks.skip import any_is_empty_df as any_is_empty_df
+from ecoscope.platform.tasks.skip import never as never
+from ecoscope.platform.tasks.transformation import (
+    add_spatial_index as add_spatial_index,
+)
+from ecoscope.platform.tasks.transformation import (
+    add_temporal_index as add_temporal_index,
+)
 from ecoscope.platform.tasks.transformation import (
     classify_is_night as classify_is_night,
 )
 from ecoscope.platform.tasks.transformation import (
-    decompose_datetime as decompose_datetime,
+    convert_values_to_timezone as convert_values_to_timezone,
 )
+from ecoscope.platform.tasks.transformation import (
+    extract_spatial_grouper_feature_group_names as extract_spatial_grouper_feature_group_names,
+)
+from ecoscope.platform.tasks.transformation import filter_df as filter_df
 from ecoscope.platform.tasks.transformation import map_columns as map_columns
-from ecoscope.platform.tasks.transformation import sort_values as sort_values
+from ecoscope.platform.tasks.transformation import (
+    resolve_spatial_feature_groups_for_spatial_groupers as resolve_spatial_feature_groups_for_spatial_groupers,
+)
 from ecoscope_workflows_ext_custom.tasks.analysis import (
     summarize_night_day_ratio as summarize_night_day_ratio,
 )
-from ecoscope_workflows_ext_ste.tasks.filter import filter_rows as filter_rows
+from ecoscope_workflows_ext_custom.tasks.transformation import (
+    format_datetime_column as format_datetime_column,
+)
 from wt_contracts import validate as _validate
 from wt_task import task
 
@@ -101,6 +122,23 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
+    get_timezone = (
+        task(get_timezone_from_time_range)
+        .validate()
+        .set_task_instance_id("get_timezone")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .partial(time_range=time_range, **(params.get("get_timezone") or {}))
+        .call()
+    )
+
     groupers = (
         task(set_groupers)
         .validate()
@@ -115,6 +153,60 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(**(params.get("groupers") or {}))
+        .call()
+    )
+
+    spatial_group_ids = (
+        task(extract_spatial_grouper_feature_group_names)
+        .validate()
+        .set_task_instance_id("spatial_group_ids")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .partial(groupers=groupers, **(params.get("spatial_group_ids") or {}))
+        .call()
+    )
+
+    fetch_spatial_groups = (
+        task(get_spatial_features_group)
+        .validate()
+        .set_task_instance_id("fetch_spatial_groups")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .partial(client=er_connection, **(params.get("fetch_spatial_groups") or {}))
+        .map(argnames=["spatial_features_group_name"], argvalues=spatial_group_ids)
+    )
+
+    resolved_groupers = (
+        task(resolve_spatial_feature_groups_for_spatial_groupers)
+        .validate()
+        .set_task_instance_id("resolved_groupers")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                never,
+            ],
+            unpack_depth=1,
+        )
+        .partial(
+            groupers=groupers,
+            spatial_feature_groups=fetch_spatial_groups,
+            **(params.get("resolved_groupers") or {}),
+        )
         .call()
     )
 
@@ -144,6 +236,28 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
+    convert_relocs_timezone = (
+        task(convert_values_to_timezone)
+        .validate()
+        .set_task_instance_id("convert_relocs_timezone")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .partial(
+            df=subjectgroup_observations,
+            timezone=get_timezone,
+            columns=["fixtime"],
+            **(params.get("convert_relocs_timezone") or {}),
+        )
+        .call()
+    )
+
     relocations = (
         task(process_relocations)
         .validate()
@@ -158,7 +272,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
-            observations=subjectgroup_observations,
+            observations=convert_relocs_timezone,
             filter_point_coords=[
                 {"x": 180, "y": 90},
                 {"x": 0, "y": 0},
@@ -297,10 +411,10 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .call()
     )
 
-    sort_night_day_values = (
-        task(sort_values)
+    traj_temporal_index = (
+        task(add_temporal_index)
         .validate()
-        .set_task_instance_id("sort_night_day_values")
+        .set_task_instance_id("traj_temporal_index")
         .handle_errors()
         .with_tracing()
         .skipif(
@@ -312,18 +426,19 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         )
         .partial(
             df=map_trajectory_columns,
-            column_name="is_night",
-            ascending=True,
-            na_position="last",
-            **(params.get("sort_night_day_values") or {}),
+            time_col="segment_start",
+            groupers=groupers,
+            cast_to_datetime=True,
+            format="mixed",
+            **(params.get("traj_temporal_index") or {}),
         )
         .call()
     )
 
-    decompose_date = (
-        task(decompose_datetime)
+    traj_spatial_index = (
+        task(add_spatial_index)
         .validate()
-        .set_task_instance_id("decompose_date")
+        .set_task_instance_id("traj_spatial_index")
         .handle_errors()
         .with_tracing()
         .skipif(
@@ -334,12 +449,9 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
-            df=sort_night_day_values,
-            datetime_column="segment_start",
-            components=["date"],
-            remove_source=False,
-            column_prefix=None,
-            **(params.get("decompose_date") or {}),
+            gdf=traj_temporal_index,
+            groupers=resolved_groupers,
+            **(params.get("traj_spatial_index") or {}),
         )
         .call()
     )
@@ -357,7 +469,11 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
-        .partial(df=decompose_date, groupers=groupers, **(params.get("groups") or {}))
+        .partial(
+            df=traj_spatial_index,
+            groupers=resolved_groupers,
+            **(params.get("groups") or {}),
+        )
         .call()
     )
 
@@ -383,7 +499,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
     )
 
     exclude_null_values = (
-        task(filter_rows)
+        task(filter_df)
         .validate()
         .set_task_instance_id("exclude_null_values")
         .handle_errors()
@@ -398,11 +514,56 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .partial(
             column_name="night_day_ratio",
             op="gt",
-            value=0,
-            reset_index=False,
+            value="0",
+            reset_index=True,
             **(params.get("exclude_null_values") or {}),
         )
         .mapvalues(argnames=["df"], argvalues=night_day_ratio_df)
+    )
+
+    solar_day_start_local = (
+        task(convert_values_to_timezone)
+        .validate()
+        .set_task_instance_id("solar_day_start_local")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .partial(
+            timezone=get_timezone,
+            columns=["solar_day_start"],
+            **(params.get("solar_day_start_local") or {}),
+        )
+        .mapvalues(argnames=["df"], argvalues=exclude_null_values)
+    )
+
+    night_day_by_start = (
+        task(map_columns)
+        .validate()
+        .set_task_instance_id("night_day_by_start")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .partial(
+            rename_columns={},
+            drop_columns=["solar_date"],
+            retain_columns=[],
+            raise_if_not_found=True,
+            duplicate_strategy="suffix",
+            **(params.get("night_day_by_start") or {}),
+        )
+        .mapvalues(argnames=["df"], argvalues=solar_day_start_local)
     )
 
     persist_night_day_df = (
@@ -424,7 +585,28 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             filetype="csv",
             **(params.get("persist_night_day_df") or {}),
         )
-        .mapvalues(argnames=["df"], argvalues=exclude_null_values)
+        .mapvalues(argnames=["df"], argvalues=night_day_by_start)
+    )
+
+    format_solar_day_start = (
+        task(format_datetime_column)
+        .validate()
+        .set_task_instance_id("format_solar_day_start")
+        .handle_errors()
+        .with_tracing()
+        .skipif(
+            conditions=[
+                any_is_empty_df,
+                any_dependency_skipped,
+            ],
+            unpack_depth=1,
+        )
+        .partial(
+            column="solar_day_start",
+            date_format="%d %b %Y %H:%M",
+            **(params.get("format_solar_day_start") or {}),
+        )
+        .mapvalues(argnames=["df"], argvalues=night_day_by_start)
     )
 
     night_day_df_mapped = (
@@ -442,7 +624,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         )
         .partial(
             rename_columns={
-                "solar_date": "Date",
+                "solar_day_start": "Solar Day Start",
                 "subject_name": "Subject Name",
                 "night_day_ratio": "Night Day Ratio",
             },
@@ -452,7 +634,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             duplicate_strategy="suffix",
             **(params.get("night_day_df_mapped") or {}),
         )
-        .mapvalues(argnames=["df"], argvalues=exclude_null_values)
+        .mapvalues(argnames=["df"], argvalues=format_solar_day_start)
     )
 
     night_day_table = (
@@ -502,8 +684,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .with_tracing()
         .skipif(
             conditions=[
-                any_is_empty_df,
-                any_dependency_skipped,
+                never,
             ],
             unpack_depth=1,
         )
@@ -549,7 +730,7 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .partial(
             details=workflow_details,
             widgets=[table_widget_views],
-            groupers=groupers,
+            groupers=resolved_groupers,
             time_range=time_range,
             **(params.get("dashboard") or {}),
         )
