@@ -235,8 +235,9 @@ workflow:
     partial:
       column_name: night_day_ratio
       op: gt
-      values: ["0"]
+      value: "0"
       reset_index: true
+      values: null
     mapvalues:
       argnames:
         - df

@@ -518,8 +518,9 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
         .partial(
             column_name="night_day_ratio",
             op="gt",
-            values=["0"],
+            value="0",
             reset_index=True,
+            values=None,
             **(params.get("exclude_null_values") or {}),
         )
         .mapvalues(argnames=["df"], argvalues=night_day_ratio_df)

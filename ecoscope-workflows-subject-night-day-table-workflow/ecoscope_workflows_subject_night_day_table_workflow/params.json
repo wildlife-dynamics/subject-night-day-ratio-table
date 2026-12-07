@@ -145,20 +145,6 @@
       "required": [],
       "type": "object",
       "title": "Trajectory Segment Filter"
-    },
-    "exclude_null_values": {
-      "additionalProperties": false,
-      "properties": {
-        "value": {
-          "default": "",
-          "title": "Value",
-          "type": "string",
-          "description": "The comparison operand, read as the column's type. Used by equal, ne, gt, ge, lt and le."
-        }
-      },
-      "required": [],
-      "type": "object",
-      "title": "Exclude Unscored Nights"
     }
   },
   "$defs": {
@@ -369,8 +355,7 @@
       "time_range",
       "groupers",
       "subjectgroup_observations",
-      "to_trajectory",
-      "exclude_null_values"
+      "to_trajectory"
     ]
   },
   "additionalProperties": false
