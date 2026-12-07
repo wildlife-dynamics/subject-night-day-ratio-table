@@ -151,6 +151,8 @@ workflow:
       df: ${{ workflow.is_night.return }}
       filename: relocations
       filetype: geoparquet
+      columns: null 
+      sanitize: true
 
   - name: Trajectory Segment Filter
     id: to_trajectory
@@ -166,6 +168,8 @@ workflow:
       df: ${{ workflow.to_trajectory.return }}
       filename: trajectories
       filetype: geoparquet
+      columns: null 
+      sanitize: true
 
   - name: Map Trajectory Columns
     id: map_trajectory_columns
@@ -231,7 +235,7 @@ workflow:
     partial:
       column_name: night_day_ratio
       op: gt
-      value: "0"
+      values: ["0"]
       reset_index: true
     mapvalues:
       argnames:
@@ -274,6 +278,8 @@ workflow:
       root_path: ${{ env.ECOSCOPE_WORKFLOWS_RESULTS }}
       filename: null
       filetype: csv
+      columns: null
+      sanitize: true
     mapvalues:
       argnames:
         - df
