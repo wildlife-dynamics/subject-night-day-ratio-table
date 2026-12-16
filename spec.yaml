@@ -2,11 +2,11 @@ id: subject_night_day_table
 
 requirements:
   - name: ecoscope-platform
-    version: ==2.43.2
+    version: ==2.49.1
     channel: https://repo.prefix.dev/ecoscope-workflows/
 
   - name: ecoscope-workflows-ext-custom
-    version: "0.2.8.*"
+    version: "0.3.7.*"
     channel: https://repo.prefix.dev/ecoscope-workflows-custom/
 
   - name: pydeck
@@ -151,7 +151,7 @@ workflow:
       df: ${{ workflow.is_night.return }}
       filename: relocations
       filetype: geoparquet
-      columns: null 
+      columns: null
       sanitize: true
 
   - name: Trajectory Segment Filter
@@ -159,6 +159,8 @@ workflow:
     task: relocations_to_trajectory
     partial:
       relocations: ${{ workflow.is_night.return }}
+      trajectory_segment_filter_overrides: null
+      trajectory_segment_filter_override_column: null
 
   - name: Persist Trajectories
     id: persist_trajectories
@@ -168,7 +170,7 @@ workflow:
       df: ${{ workflow.to_trajectory.return }}
       filename: trajectories
       filetype: geoparquet
-      columns: null 
+      columns: null
       sanitize: true
 
   - name: Map Trajectory Columns
@@ -320,7 +322,11 @@ workflow:
     task: draw_table
     partial:
       columns: null
-      table_config: null
+      table_config:
+        enable_sorting: true
+        enable_filtering: true
+        enable_download: true
+        hide_header: false
     mapvalues:
       argnames:
         - dataframe
