@@ -3,5 +3,8 @@ author:
 - name: Tevin Temu
   organization: Wildlife Dynamics
   email: tevin@wildlifedynamics.com
-description: ''
+description: 'Tabulates, night by night, how much faster each subject in an EarthRanger subject group moves at
+  night than by day. The night/day ratio compares movement speed in darkness with speed in daylight: 1 is
+  balanced, above 1 the subject moves faster at night and below 1 it moves faster by day. Each row is one subject
+  on one night, dated by the start of its solar day in the chosen time zone.'
 citation: []

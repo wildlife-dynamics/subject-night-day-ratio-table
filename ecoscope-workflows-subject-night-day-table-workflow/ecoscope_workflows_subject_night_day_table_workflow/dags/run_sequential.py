@@ -349,7 +349,12 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             ],
             unpack_depth=1,
         )
-        .partial(relocations=is_night, **(params.get("to_trajectory") or {}))
+        .partial(
+            relocations=is_night,
+            trajectory_segment_filter_overrides=None,
+            trajectory_segment_filter_override_column=None,
+            **(params.get("to_trajectory") or {}),
+        )
         .call()
     )
 
@@ -658,7 +663,14 @@ def main(params: dict[str, Any], validate_params_schema: bool = True):
             unpack_depth=1,
         )
         .partial(
-            columns=None, table_config=None, **(params.get("night_day_table") or {})
+            columns=None,
+            table_config={
+                "enable_sorting": True,
+                "enable_filtering": True,
+                "enable_download": True,
+                "hide_header": False,
+            },
+            **(params.get("night_day_table") or {}),
         )
         .mapvalues(argnames=["dataframe"], argvalues=night_day_df_mapped)
     )

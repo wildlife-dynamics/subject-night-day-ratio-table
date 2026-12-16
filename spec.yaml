@@ -1,12 +1,54 @@
 id: subject_night_day_table
 
+metadata:
+  name: Subject night day table
+  description: >-
+    Tabulates, night by night, how much faster each subject in an EarthRanger subject
+    group moves at night than by day. The night/day ratio compares movement speed in
+    darkness with speed in daylight: 1 is balanced, above 1 the subject moves faster at
+    night and below 1 it moves faster by day. Each row is one subject on one night, dated
+    by the start of its solar day in the chosen time zone.
+  maintainers:
+    - name: Tevin Temu
+      email: tevin@wildlifedynamics.com
+      role: owner
+  outputs:
+    - name: Night Day Ratio Dashboard
+      type: dashboard
+      description: >-
+        The Night Day Ratio Table, as one view or split by subject, by time period or
+        by the regions of an EarthRanger spatial feature group.
+      indicators:
+        - name: Day and night movement
+    - name: Night Day Ratio Table
+      type: table
+      description: >-
+        One row per subject per night: the subject's name, the start of the solar day
+        in the chosen time zone and the night/day ratio. It can be sorted, filtered and
+        downloaded.
+      indicators:
+        - name: Day and night movement
+    - name: Night Day Ratio Data
+      type: file
+      description: >-
+        The nightly ratios of each view (CSV), and the cleaned relocations with their
+        night flag and the trajectory segments built from them (GeoParquet).
+      indicators:
+        - name: Day and night movement
+  license: BSD-3-Clause
+  repository: https://github.com/wildlife-dynamics/subject-night-day-ratio-table
+  documentation: https://wildlife-dynamics.github.io/subject-night-day-ratio-table/
+  readme: README.md
+  keywords: [night-day-ratio, movement, speed, nocturnal, trajectories, subject-group, earthranger]
+  thumbnail: resources/thumbnail.png
+
 requirements:
   - name: ecoscope-platform
-    version: ==2.43.2
+    version: ==2.49.1
     channel: https://repo.prefix.dev/ecoscope-workflows/
 
   - name: ecoscope-workflows-ext-custom
-    version: "0.2.8.*"
+    version: "0.3.7.*"
     channel: https://repo.prefix.dev/ecoscope-workflows-custom/
 
   - name: pydeck
@@ -151,7 +193,7 @@ workflow:
       df: ${{ workflow.is_night.return }}
       filename: relocations
       filetype: geoparquet
-      columns: null 
+      columns: null
       sanitize: true
 
   - name: Trajectory Segment Filter
@@ -159,6 +201,8 @@ workflow:
     task: relocations_to_trajectory
     partial:
       relocations: ${{ workflow.is_night.return }}
+      trajectory_segment_filter_overrides: null
+      trajectory_segment_filter_override_column: null
 
   - name: Persist Trajectories
     id: persist_trajectories
@@ -168,7 +212,7 @@ workflow:
       df: ${{ workflow.to_trajectory.return }}
       filename: trajectories
       filetype: geoparquet
-      columns: null 
+      columns: null
       sanitize: true
 
   - name: Map Trajectory Columns
@@ -320,7 +364,11 @@ workflow:
     task: draw_table
     partial:
       columns: null
-      table_config: null
+      table_config:
+        enable_sorting: true
+        enable_filtering: true
+        enable_download: true
+        hide_header: false
     mapvalues:
       argnames:
         - dataframe
