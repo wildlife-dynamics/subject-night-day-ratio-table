@@ -1,5 +1,9 @@
 # Subject night day table
 
+![Night Day Ratio Table: the nightly night/day ratio of each subject (synthetic data)](resources/thumbnail.png)
+
+*The Night Day Ratio Table, drawn from synthetic data (made-up collars). Alpha moves faster at night and Bravo by day.*
+
 Tabulates, night by night, how much faster each subject in an EarthRanger subject group moves at night than by day. The night/day ratio compares movement speed in darkness with speed in daylight: 1 is balanced, above 1 the subject moves faster at night, below 1 it moves faster by day.
 
 Full documentation: [docs/index.html](docs/index.html) (User Guide, Technical Guide and Troubleshooting).
