@@ -41,6 +41,8 @@ metadata:
   readme: README.md
   keywords: [night-day-ratio, movement, speed, nocturnal, trajectories, subject-group, earthranger]
   thumbnail: resources/thumbnail.png
+  preview_images:
+    - resources/preview-overview.png
 
 requirements:
   - name: ecoscope-platform
